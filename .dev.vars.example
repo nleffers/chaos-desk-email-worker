@@ -1,0 +1,5 @@
+# Local development settings for `wrangler dev`. Copy this file to .dev.vars (git-ignored) and fill
+# it in. The password must match the one the local API was started with.
+RAILS_INBOUND_EMAIL_PASSWORD=
+# Optional: where the local API listens, if not wrangler.jsonc's http://localhost:3000.
+# API_URL=http://localhost:3001

@@ -1,0 +1,54 @@
+// The Email Worker (email-worker#1; API repo records 0004 and 0007). Cloudflare Email Routing
+// hands it each inbound email, and it posts the raw message to the API's Action Mailbox relay
+// ingress. Each environment is its own Worker, <name>-<env>. CI deploys staging on every merge to
+// main, then production after approval.
+//
+// vars and secrets aren't inherited by environments (Wrangler's "non-inheritable keys"), so each
+// environment block repeats them. workers_dev and preview_urls are inherited, but are written out
+// in each block anyway, as in the frontend's config: an omitted preview_urls leaves whatever
+// Cloudflare already has.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "chaosdesk-email-worker",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-29",
+	"observability": {
+		"enabled": true,
+	},
+	"upload_source_maps": true,
+	// Local development (wrangler dev): the API on this machine. The password comes from .dev.vars,
+	// which is git-ignored (see .dev.vars.example).
+	"vars": {
+		"API_URL": "http://localhost:3000",
+	},
+	"secrets": {
+		"required": ["RAILS_INBOUND_EMAIL_PASSWORD"],
+	},
+	// No public address at all: the Worker runs only when Email Routing hands it a message (API repo
+	// record 0004). There's no fetch handler and no route.
+	"workers_dev": false,
+	"preview_urls": false,
+	"env": {
+		"staging": {
+			"vars": {
+				"API_URL": "https://staging-chaosdesk-api.nleffers.dev",
+			},
+			// Uploaded on every deploy from the GitHub environment's secret, with --secrets-file.
+			"secrets": {
+				"required": ["RAILS_INBOUND_EMAIL_PASSWORD"],
+			},
+			"workers_dev": false,
+			"preview_urls": false,
+		},
+		"production": {
+			"vars": {
+				"API_URL": "https://chaosdesk-api.nleffers.dev",
+			},
+			"secrets": {
+				"required": ["RAILS_INBOUND_EMAIL_PASSWORD"],
+			},
+			"workers_dev": false,
+			"preview_urls": false,
+		},
+	},
+}

@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Concurrency is set per job, as in the frontend's CI: every run on main ends with a production job
+# waiting for approval, and a run-wide group could hold later runs behind that wait.
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    # A newer push cancels an older run only on pull requests; on main, runs queue.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Security audit
+        run: npm audit --audit-level=high
+
+      - name: Lint code
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: Run unit tests
+        run: npm test -- --run
+
+      # Builds each environment's Worker without uploading it, so a config mistake (a missing var,
+      # a bad entry point) fails here rather than in a deploy.
+      - name: Dry-run the staging deploy
+        run: npx wrangler deploy --dry-run --env staging
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Dry-run the production deploy
+        run: npx wrangler deploy --dry-run --env production
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+
+  # Every merge to main goes to the staging Worker; production gets the same commit on approval.
+  # Each deploy uploads the relay password with the code (--secrets-file), so the GitHub
+  # environment's secret is the one source of it, as with the API's deploy.sh (API repo, api#52).
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    # The staging environment's secrets are released only to this job.
+    environment: staging
+    # One staging deploy at a time; a newer one waits rather than cutting this one off.
+    concurrency:
+      group: staging
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      # For wrangler, at the version pinned in package-lock.json.
+      - name: Install dependencies
+        run: npm ci
+
+      # The secret reaches the script as an environment variable, never pasted into the script's
+      # text, and the file is readable only by the runner's user and removed afterwards.
+      - name: Deploy to the staging Worker
+        run: |
+          umask 077
+          printf 'RAILS_INBOUND_EMAIL_PASSWORD=%s\n' "$RAILS_INBOUND_EMAIL_PASSWORD" > "$RUNNER_TEMP/secrets.env"
+          trap 'rm -f "$RUNNER_TEMP/secrets.env"' EXIT
+          npx wrangler deploy --env staging --secrets-file "$RUNNER_TEMP/secrets.env"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RAILS_INBOUND_EMAIL_PASSWORD: ${{ secrets.RAILS_INBOUND_EMAIL_PASSWORD }}
+          WRANGLER_SEND_METRICS: 'false'
+
+  # The same commit, after it went to staging, goes to production once approved.
+  deploy-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    # Waits for a required reviewer. The production secrets are released only after approval.
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Deploy to the production Worker
+        run: |
+          umask 077
+          printf 'RAILS_INBOUND_EMAIL_PASSWORD=%s\n' "$RAILS_INBOUND_EMAIL_PASSWORD" > "$RUNNER_TEMP/secrets.env"
+          trap 'rm -f "$RUNNER_TEMP/secrets.env"' EXIT
+          npx wrangler deploy --env production --secrets-file "$RUNNER_TEMP/secrets.env"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RAILS_INBOUND_EMAIL_PASSWORD: ${{ secrets.RAILS_INBOUND_EMAIL_PASSWORD }}
+          WRANGLER_SEND_METRICS: 'false'
