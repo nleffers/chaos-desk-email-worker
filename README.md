@@ -1,5 +1,7 @@
 # chaos-desk-email-worker
 
+Part of [ChaosDesk](https://github.com/nleffers/chaos-desk-api#readme): start there for what the project is and how its three repos fit together.
+
 The Cloudflare Email Worker for ChaosDesk. Cloudflare Email Routing hands it each email sent to a company's support address, and it posts the raw message to the API's Action Mailbox relay ingress. There, the email becomes a ticket.
 
 The design records live in the API repo: [0004](https://github.com/nleffers/chaos-desk-api/blob/main/docs/decisions/0004-domains-and-origins.md) (the inbound addresses and the ingress) and [0007](https://github.com/nleffers/chaos-desk-api/blob/main/docs/decisions/0007-two-repos.md) (why this is its own repo).
