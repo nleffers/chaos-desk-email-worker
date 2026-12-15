@@ -87,3 +87,14 @@ unset pw
 ```
 
 Then deploy both: the API with its next deploy, this Worker with its next merge.
+
+## Dependencies
+
+Dependabot is set up as in the frontend:
+
+- **Alerts and security updates** are on in the repo's settings. A package with a known advisory shows up under the Security tab, and Dependabot tries to open a pull request that moves it to a fixed version.
+- **Version updates** are in [`.github/dependabot.yml`](.github/dependabot.yml). npm is checked weekly, with every minor and patch update in one pull request; major versions are ignored and done by hand. GitHub Actions are checked weekly, majors included, since actions are pinned to major tags like `@v7`.
+
+Dependabot's pull requests run CI like any other: they get no secrets, and `build-and-test` uses none.
+
+When an update moves `wrangler`, run `npm run cf-typegen` on its branch: the runtime types in `worker-configuration.d.ts` come from the `workerd` that `wrangler` installs.
