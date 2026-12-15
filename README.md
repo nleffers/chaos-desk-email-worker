@@ -87,7 +87,3 @@ unset pw
 ```
 
 Then deploy both: the API with its next deploy, this Worker with its next merge.
-
-## The `ws` override
-
-`package.json` overrides Miniflare's `ws` to `^8.23.0` for a high-severity advisory, as the frontend does. Remove it once the Miniflare that `@cloudflare/vitest-plugin` and `wrangler` use ships `ws` 8.23.0 or later. Check with `npm ls ws`.
