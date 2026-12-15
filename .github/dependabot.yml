@@ -1,0 +1,29 @@
+version: 2
+updates:
+  # npm packages (package.json and package-lock.json)
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    # No major-version bumps for npm packages: those are done by hand, when there's a reason to.
+    # Minor and patch updates still come through.
+    ignore:
+      - dependency-name: '*'
+        update-types:
+          - 'version-update:semver-major'
+    # Every minor and patch update comes in one weekly pull request, as in the frontend.
+    # Security updates still come one per advisory: groups apply to version updates only.
+    groups:
+      minor-and-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+
+  # GitHub Actions (.github/workflows). Actions are pinned to major tags such as @v7, so only a
+  # major release moves them, and majors are kept here.
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
