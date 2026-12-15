@@ -97,4 +97,4 @@ Dependabot is set up as in the frontend:
 
 Dependabot's pull requests run CI like any other: they get no secrets, and `build-and-test` uses none.
 
-When an update moves `wrangler`, run `npm run cf-typegen` on its branch: the runtime types in `worker-configuration.d.ts` come from the `workerd` that `wrangler` installs.
+When an update moves `wrangler`, run `npm run cf-typegen` on its branch: the runtime types in `worker-configuration.d.ts` come from the `workerd` that `wrangler` installs. CI fails until it's done (`wrangler types --check`).
